@@ -22,11 +22,17 @@ exports.createVerification = functions
         });
       }
 
-      let resolvedType = type; // 프론트가 보낸 type 사용
+      // 프론트가 group으로 보내고, 과거 호환용 challenge도 들어올 수 있으므로
+      // 백엔드 저장 타입은 문서 규격에 맞춰 goal / group으로 정규화합니다.
+      let resolvedType = type;
 
-      if (resolvedType && !["goal", "challenge"].includes(resolvedType)) {
+      if (resolvedType === "challenge") {
+        resolvedType = "group";
+      }
+
+      if (resolvedType && !["goal", "group"].includes(resolvedType)) {
         return res.status(400).json({
-          error: "type must be goal or challenge",
+          error: "type must be goal or group",
         });
       }
 
@@ -40,7 +46,7 @@ exports.createVerification = functions
           const challengeDoc = await db.collection("challenges").doc(targetId).get();
 
           if (challengeDoc.exists) {
-            resolvedType = "challenge";
+            resolvedType = "group";
           } else {
             return res.status(403).json({
               error: "Invalid targetId or not a valid type",
@@ -69,6 +75,8 @@ exports.createVerification = functions
         id: verificationRef.id,
         userId: uid,
         targetId,
+        type: resolvedType,
+        targetType: resolvedType,
         imageUrl: imageUrl,       // 프론트가 준 다운로드 링크
         storagePath: storagePath, // AI가 파일을 찾을 수 있는 진짜 스토리지 경로!
         status: "pending",        // 이 상태로 저장되면 새로운 트리거가 감지하고 AI를 돌립니다.
